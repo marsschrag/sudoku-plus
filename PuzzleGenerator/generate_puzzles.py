@@ -7,7 +7,7 @@ Output: puzzles.json — drop directly into your Xcode project.
 Variants:
   standard   Classic 9x9 Sudoku
   killer     9x9 with cage sum clues (no given digits)
-  loco       9x9 + extra constraint (X-sudoku, anti-knight, or anti-king)
+  butterfly  Four overlapping 9x9 grids on a 12x12 board, digits 1-9
   mini       6x6 Sudoku
   irregular  9x9 with jigsaw-shaped regions
 
@@ -27,7 +27,7 @@ FULL_MODE  = "--full"  in sys.argv
 FAST_MODE  = "--fast"  in sys.argv   # skip irregular
 PACK_SIZE  = 30  if FULL_MODE else 3
 DAILY_SIZE = 365 if FULL_MODE else 5
-VARIANTS   = ["standard", "killer", "loco", "mini"] + \
+VARIANTS   = ["standard", "killer", "butterfly", "mini"] + \
              ([] if FAST_MODE else ["irregular"])
 
 REMOVE = {"easy": 35, "medium": 45, "hard": 52}
@@ -158,74 +158,100 @@ def gen_killer(diff="medium"):
 
 
 # ══════════════════════════════════════════════════════════
-#  LOCO
+#  BUTTERFLY (12×12, four overlapping 9×9 sub-grids)
 # ══════════════════════════════════════════════════════════
+#
+#  Sub-grids (row_offset, col_offset):
+#    A = (0, 0)  rows 0-8,  cols 0-8
+#    B = (0, 3)  rows 0-8,  cols 3-11
+#    C = (3, 0)  rows 3-11, cols 0-8
+#    D = (3, 3)  rows 3-11, cols 3-11
+#
+#  Each sub-grid independently satisfies standard 9×9 sudoku rules.
 
-def diag_bad(g,r,c,num):
-    n=9
-    if r==c:
-        for i in range(n):
-            if g[i][i]==num: return True
-    if r+c==n-1:
-        for i in range(n):
-            if g[i][n-1-i]==num: return True
+_BUTTERFLY_GRIDS = [(0, 0), (0, 3), (3, 0), (3, 3)]
+
+def butterfly_cands(g, r, c):
+    cands = set(range(1, 10))
+    for (ro, co) in _BUTTERFLY_GRIDS:
+        if not (ro <= r < ro+9 and co <= c < co+9):
+            continue
+        for cc in range(co, co+9):
+            cands.discard(g[r][cc])
+        for rr in range(ro, ro+9):
+            cands.discard(g[rr][c])
+        br = ro + ((r - ro) // 3) * 3
+        bc = co + ((c - co) // 3) * 3
+        for rr in range(br, br+3):
+            for cc in range(bc, bc+3):
+                cands.discard(g[rr][cc])
+    return cands
+
+def fill_butterfly(g):
+    best = None
+    for r in range(12):
+        for c in range(12):
+            if g[r][c] == 0:
+                cands = butterfly_cands(g, r, c)
+                if not cands:
+                    return False
+                if best is None or len(cands) < len(best[2]):
+                    best = (r, c, cands)
+                    if len(cands) == 1:
+                        break
+        if best and len(best[2]) == 1:
+            break
+    if best is None:
+        return True
+    r, c, cands = best
+    for num in shuffled(cands):
+        g[r][c] = num
+        if fill_butterfly(g):
+            return True
+        g[r][c] = 0
     return False
 
-def knight_bad(g,r,c,num):
-    for dr,dc in [(-2,-1),(-2,1),(-1,-2),(-1,2),(1,-2),(1,2),(2,-1),(2,1)]:
-        nr,nc=r+dr,c+dc
-        if 0<=nr<9 and 0<=nc<9 and g[nr][nc]==num: return True
-    return False
-
-def king_bad(g,r,c,num):
-    for dr in[-1,0,1]:
-        for dc in[-1,0,1]:
-            if dr==dc==0: continue
-            nr,nc=r+dr,c+dc
-            if 0<=nr<9 and 0<=nc<9 and g[nr][nc]==num: return True
-    return False
-
-EXTRAS = {"x_sudoku": diag_bad, "anti_knight": knight_bad, "anti_king": king_bad}
-
-def valid_loco(g,r,c,num,con):
-    return valid_std(g,r,c,num) and not EXTRAS[con](g,r,c,num)
-
-def fill_loco(g,con):
-    for r in range(9):
-        for c in range(9):
-            if g[r][c]==0:
-                for num in shuffled(range(1,10)):
-                    if valid_loco(g,r,c,num,con):
-                        g[r][c]=num
-                        if fill_loco(g,con): return True
-                        g[r][c]=0
-                return False
-    return True
-
-def count_loco(g,con,limit=2):
-    count=[0]
+def count_butterfly(g, limit=2):
+    count = [0]
     def _s(g):
-        for r in range(9):
-            for c in range(9):
-                if g[r][c]==0:
-                    for num in range(1,10):
-                        if valid_loco(g,r,c,num,con):
-                            g[r][c]=num; _s(g)
-                            if count[0]>=limit: return
-                            g[r][c]=0
-                    return
-        count[0]+=1
+        if count[0] >= limit:
+            return
+        best = None
+        for r in range(12):
+            for c in range(12):
+                if g[r][c] == 0:
+                    cands = butterfly_cands(g, r, c)
+                    if not cands:
+                        return
+                    if best is None or len(cands) < len(best[2]):
+                        best = (r, c, cands)
+                        if len(cands) == 1:
+                            break
+            if best and len(best[2]) == 1:
+                break
+        if best is None:
+            count[0] += 1
+            return
+        r, c, cands = best
+        for num in cands:
+            g[r][c] = num
+            _s(g)
+            if count[0] >= limit:
+                g[r][c] = 0
+                return
+            g[r][c] = 0
     _s([row[:] for row in g])
     return count[0]
 
-def gen_loco(diff="medium"):
-    con = random.choice(list(EXTRAS.keys()))
-    for _ in range(10):
-        sol=empty()
-        if not fill_loco(sol,con): continue
-        puz=carve(sol,REMOVE[diff],count_fn=lambda g:count_loco(g,con))
-        return {"puzzle":puz,"solution":sol,"constraint":con}
-    raise RuntimeError("loco failed")
+def gen_butterfly(diff="medium"):
+    remove = {"easy": 62, "medium": 80, "hard": 92}[diff]
+    for _ in range(20):
+        sol = empty(12)
+        if not fill_butterfly(sol):
+            continue
+        puz = carve(sol, remove, 12, count_fn=count_butterfly)
+        return {"puzzle": puz, "solution": sol}
+    raise RuntimeError("butterfly fill failed")
 
 
 # ══════════════════════════════════════════════════════════
@@ -348,11 +374,11 @@ def gen_irregular(diff="medium"):
 # ══════════════════════════════════════════════════════════
 
 GENS = {
-    "standard": gen_standard,
-    "killer":   gen_killer,
-    "loco":     gen_loco,
-    "mini":     gen_mini,
-    "irregular":gen_irregular,
+    "standard":  gen_standard,
+    "killer":    gen_killer,
+    "butterfly": gen_butterfly,
+    "mini":      gen_mini,
+    "irregular": gen_irregular,
 }
 
 def gen_one(variant, diff="medium"):

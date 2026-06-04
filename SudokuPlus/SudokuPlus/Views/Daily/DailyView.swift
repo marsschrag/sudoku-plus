@@ -41,7 +41,7 @@ struct DailyView: View {
                                     puzzle: puzzle,
                                     streak: progressStore.streak(for: variant),
                                     longestStreak: progressStore.longestStreak(for: variant),
-                                    completed: progressStore.isDailyCompleted(for: variant)
+                                    completed: puzzleManager.isDailyCompleted(for: variant)
                                 )
                             }
                         }

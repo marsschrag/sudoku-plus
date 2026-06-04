@@ -40,14 +40,14 @@ struct HomeView: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: SP.sm) {
-                            ForEach(SudokuVariant.allCases) { variant in
+                            ForEach(SudokuVariant.allCases, id: \.id) { variant in
                                 if let puzzle = puzzleManager.dailyPuzzle(for: variant) {
                                     NavigationLink(value: puzzle) {
                                         DailyCard(
                                             variant: variant,
                                             puzzle: puzzle,
                                             streak: progressStore.streak(for: variant),
-                                            completed: progressStore.isDailyCompleted(for: variant)
+                                            completed: puzzleManager.isDailyCompleted(for: variant)
                                         )
                                     }
                                     .buttonStyle(.plain)
@@ -66,7 +66,7 @@ struct HomeView: View {
                         .padding(.bottom, SP.sm)
 
                     VStack(spacing: SP.sm) {
-                        ForEach(SudokuVariant.allCases) { variant in
+                        ForEach(SudokuVariant.allCases, id: \.id) { variant in
                             ForEach(puzzleManager.packs(for: variant)) { pack in
                                 NavigationLink(value: pack) {
                                     PackCard(pack: pack)
@@ -252,8 +252,8 @@ struct VariantIcon: View {
             Image(systemName: "grid")
         case .killer:
             Image(systemName: "grid.circle")
-        case .loco:
-            Image(systemName: "scope")
+        case .butterfly:
+            Image(systemName: "butterfly")
         case .mini:
             Image(systemName: "rectangle.grid.2x2")
         case .irregular:

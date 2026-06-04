@@ -328,16 +328,28 @@ final class GameState: ObservableObject {
 
         if ar == br || ac == bc { return true }
 
-        // Standard / loco / killer / irregular box logic
         switch puzzle.variant {
-        case .standard, .killer, .loco:
+        case .standard, .killer:
             return (ar/3 == br/3) && (ac/3 == bc/3)
         case .mini:
             return (ar/2 == br/2) && (ac/3 == bc/3)
         case .irregular:
             guard let ra = puzzle.region(row: ar, col: ac),
-                  let rb = puzzle.region(row: br, col: bc) else { return false }
+                  let rb = puzzle.region(row: br, col: bc) else {
+                return (ar/3 == br/3) && (ac/3 == bc/3)
+            }
             return ra == rb
+        case .butterfly:
+            for (ro, co) in [(0, 0), (0, 3), (3, 0), (3, 3)] {
+                let aIn = ar >= ro && ar < ro+9 && ac >= co && ac < co+9
+                let bIn = br >= ro && br < ro+9 && bc >= co && bc < co+9
+                guard aIn && bIn else { continue }
+                let (alr, alc) = (ar-ro, ac-co)
+                let (blr, blc) = (br-ro, bc-co)
+                if alr == blr || alc == blc { return true }
+                if alr/3 == blr/3 && alc/3 == blc/3 { return true }
+            }
+            return false
         }
     }
 

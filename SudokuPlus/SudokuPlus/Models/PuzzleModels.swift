@@ -15,7 +15,7 @@ import Foundation
 enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
     case standard
     case killer
-    case loco
+    case butterfly
     case mini
     case irregular
 
@@ -26,7 +26,7 @@ enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
         switch self {
         case .standard:  return "Sudoku"
         case .killer:    return "Killer Sudoku"
-        case .loco:      return "Loco Sudoku"
+        case .butterfly: return "Butterfly Sudoku"
         case .mini:      return "Mini Sudoku"
         case .irregular: return "Jigsaw Sudoku"
         }
@@ -39,8 +39,8 @@ enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
             return "Classic 9×9 — fill every row, column and box with 1–9."
         case .killer:
             return "No given digits — cages show the sum of their cells."
-        case .loco:
-            return "Standard rules plus one wild extra constraint."
+        case .butterfly:
+            return "Four interlocking 9×9 grids on a 12×12 board — digits 1–9 in each."
         case .mini:
             return "A quicker 6×6 version — perfect for a short break."
         case .irregular:
@@ -50,8 +50,15 @@ enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
 
     /// Grid size for this variant.
     var gridSize: Int {
-        self == .mini ? 6 : 9
+        switch self {
+        case .mini:       return 6
+        case .butterfly:  return 12
+        default:          return 9
+        }
     }
+
+    /// Number of valid digits (1–digitCount) for this variant.
+    var digitCount: Int { self == .mini ? 6 : 9 }
 }
 
 // ─────────────────────────────────────────────────────────
@@ -68,39 +75,6 @@ enum Difficulty: String, Codable, CaseIterable, Identifiable {
         case .easy:   return "Easy"
         case .medium: return "Medium"
         case .hard:   return "Hard"
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────
-// MARK: - Loco Constraint
-// ─────────────────────────────────────────────────────────
-
-/// The extra rule applied in a Loco Sudoku puzzle.
-enum LocoConstraint: String, Codable {
-    /// Both main diagonals must also contain 1–9.
-    case xSudoku      = "x_sudoku"
-    /// No two equal digits may be a chess-knight's move apart.
-    case antiKnight   = "anti_knight"
-    /// No two equal digits may be a king's move apart (incl. diagonal).
-    case antiKing     = "anti_king"
-
-    var displayName: String {
-        switch self {
-        case .xSudoku:    return "X-Sudoku"
-        case .antiKnight: return "Anti-Knight"
-        case .antiKing:   return "Anti-King"
-        }
-    }
-
-    var ruleDescription: String {
-        switch self {
-        case .xSudoku:
-            return "Both main diagonals must also contain every digit 1–9."
-        case .antiKnight:
-            return "No two cells a knight's move apart may share a digit."
-        case .antiKing:
-            return "No two cells a king's move apart (including diagonal) may share a digit."
         }
     }
 }
@@ -146,17 +120,17 @@ struct Puzzle: Codable, Identifiable, Equatable, Hashable {
     // Killer only
     let cages: [KillerCage]?
 
-    // Loco only
-    let constraint: LocoConstraint?
-
     // Irregular only
-    /// Flat array of 81 region IDs (0–8), index = row*9+col.
+    /// Flat array of region IDs, index = row*gridSize+col.
     let regions: [Int]?
 
     // ── Convenience ─────────────────────────────────────
 
     /// The effective grid dimension.
     var gridSize: Int { size ?? variant.gridSize }
+
+    /// Number of valid digits (1–digitCount) for this puzzle.
+    var digitCount: Int { variant.digitCount }
 
     /// Whether this is a "daily" puzzle (id starts with "daily_").
     var isDaily: Bool { id.hasPrefix("daily_") }

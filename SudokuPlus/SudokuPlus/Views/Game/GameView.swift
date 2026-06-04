@@ -20,17 +20,6 @@ struct GameView: View {
                     .padding(.top, SP.sm)
                     .padding(.bottom, SP.lg)
 
-                // ── Constraint label (Loco only) ─────────
-                if game.puzzle.variant == .loco,
-                   let constraint = game.puzzle.constraint {
-                    Text(constraint.ruleDescription)
-                        .font(.spBody(11))
-                        .foregroundColor(.spDark.opacity(0.55))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, SP.xl)
-                        .padding(.bottom, SP.sm)
-                }
-
                 // ── Board ────────────────────────────────
                 SudokuBoardView(game: game)
                     .padding(.horizontal, SP.lg)
@@ -167,7 +156,8 @@ struct SudokuBoardView: View {
                 // Grid lines overlay
                 BoardGridLines(size: size, cellSize: cellSize,
                                variant: game.puzzle.variant,
-                               regions: game.puzzle.regions)
+                               regions: game.puzzle.regions,
+                               cages: game.puzzle.cages)
             }
             .frame(width: boardSize, height: boardSize)
         }
@@ -230,24 +220,26 @@ struct CellView: View {
                         .foregroundColor(.spErrorText)
 
                 case .notes(let candidates):
-                    NoteGrid(candidates: candidates, cellSize: cellSize, gridSize: game.puzzle.gridSize)
+                    NoteGrid(candidates: candidates, cellSize: cellSize, digitCount: game.puzzle.digitCount)
 
                 case .empty:
-                    // Killer cage sum label
-                    if game.puzzle.variant == .killer,
-                       let cage = game.puzzle.cage(row: row, col: col),
-                       let labelCell = game.puzzle.cageLabelCell(for: cage),
-                       labelCell.row == row && labelCell.col == col {
-                        VStack {
-                            HStack {
-                                Text("\(cage.sum)")
-                                    .font(.spBody(cellSize * 0.22))
-                                    .foregroundColor(.spDark.opacity(0.55))
-                                    .padding(2)
-                                Spacer()
-                            }
+                    EmptyView()
+                }
+
+                // Killer cage sum label — persists regardless of cell fill state
+                if game.puzzle.variant == .killer,
+                   let cage = game.puzzle.cage(row: row, col: col),
+                   let labelCell = game.puzzle.cageLabelCell(for: cage),
+                   labelCell.row == row && labelCell.col == col {
+                    VStack {
+                        HStack {
+                            Text("\(cage.sum)")
+                                .font(.spBody(cellSize * 0.22))
+                                .foregroundColor(.spDark.opacity(0.55))
+                                .padding(2)
                             Spacer()
                         }
+                        Spacer()
                     }
                 }
             }
@@ -264,10 +256,10 @@ struct CellView: View {
 struct NoteGrid: View {
     let candidates: Set<Int>
     let cellSize: CGFloat
-    let gridSize: Int
+    let digitCount: Int
 
-    private var cols: Int { gridSize == 6 ? 3 : 3 }
-    private var rows: Int { gridSize == 6 ? 2 : 3 }
+    private var cols: Int { 3 }
+    private var rows: Int { digitCount == 6 ? 2 : 3 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -275,7 +267,7 @@ struct NoteGrid: View {
                 HStack(spacing: 0) {
                     ForEach(0..<cols, id: \.self) { c in
                         let num = r * cols + c + 1
-                        if num <= gridSize {
+                        if num <= digitCount {
                             Text(candidates.contains(num) ? "\(num)" : "")
                                 .font(.system(size: cellSize * 0.2))
                                 .foregroundColor(.spDark.opacity(0.5))
@@ -298,54 +290,103 @@ struct BoardGridLines: View {
     let cellSize: CGFloat
     let variant: SudokuVariant
     let regions: [Int]?
+    var cages: [KillerCage]? = nil
 
     var body: some View {
         Canvas { ctx, _ in
             let thin: CGFloat  = 0.5
             let thick: CGFloat = 2.0
             let color = Color.spDark
+            let boardSize = CGFloat(size) * cellSize
 
+            // Horizontal lines — bold rule based on row grouping
             for i in 0...size {
                 let pos = CGFloat(i) * cellSize
                 let isBold: Bool
                 switch variant {
-                case .mini:    isBold = i % 2 == 0
-                case .standard, .killer, .loco: isBold = i % 3 == 0
-                case .irregular: isBold = (i == 0 || i == size)
+                case .mini:                          isBold = i % 2 == 0  // 2-row boxes
+                case .standard, .killer, .butterfly: isBold = i % 3 == 0
+                case .irregular:                     isBold = (i == 0 || i == size)
                 }
-                let lw = isBold ? thick : thin
-                let alpha = isBold ? 0.6 : 0.15
-
-                var hPath = Path()
-                hPath.move(to:    CGPoint(x: 0,              y: pos))
-                hPath.addLine(to: CGPoint(x: CGFloat(size) * cellSize, y: pos))
-                ctx.stroke(hPath, with: .color(color.opacity(alpha)), lineWidth: lw)
-
-                var vPath = Path()
-                vPath.move(to:    CGPoint(x: pos, y: 0))
-                vPath.addLine(to: CGPoint(x: pos, y: CGFloat(size) * cellSize))
-                ctx.stroke(vPath, with: .color(color.opacity(alpha)), lineWidth: lw)
+                var p = Path()
+                p.move(to:    CGPoint(x: 0,         y: pos))
+                p.addLine(to: CGPoint(x: boardSize, y: pos))
+                ctx.stroke(p, with: .color(color.opacity(isBold ? 0.6 : 0.15)),
+                           lineWidth: isBold ? thick : thin)
             }
 
-            // Irregular: draw thick borders between different regions
+            // Vertical lines — bold rule based on col grouping
+            for i in 0...size {
+                let pos = CGFloat(i) * cellSize
+                let isBold: Bool
+                switch variant {
+                case .mini:                          isBold = i % 3 == 0  // 3-col boxes
+                case .standard, .killer, .butterfly: isBold = i % 3 == 0
+                case .irregular:                     isBold = (i == 0 || i == size)
+                }
+                var p = Path()
+                p.move(to:    CGPoint(x: pos, y: 0))
+                p.addLine(to: CGPoint(x: pos, y: boardSize))
+                ctx.stroke(p, with: .color(color.opacity(isBold ? 0.6 : 0.15)),
+                           lineWidth: isBold ? thick : thin)
+            }
+
+            // Irregular: thick borders between different regions
             if variant == .irregular, let regs = regions {
                 for r in 0..<size {
                     for c in 0..<size {
                         let myReg = regs[r * size + c]
-                        // Right border
                         if c + 1 < size && regs[r * size + c + 1] != myReg {
                             var p = Path()
                             p.move(to:    CGPoint(x: CGFloat(c+1)*cellSize, y: CGFloat(r)*cellSize))
                             p.addLine(to: CGPoint(x: CGFloat(c+1)*cellSize, y: CGFloat(r+1)*cellSize))
                             ctx.stroke(p, with: .color(color.opacity(0.7)), lineWidth: thick)
                         }
-                        // Bottom border
                         if r + 1 < size && regs[(r+1) * size + c] != myReg {
                             var p = Path()
                             p.move(to:    CGPoint(x: CGFloat(c)*cellSize,   y: CGFloat(r+1)*cellSize))
                             p.addLine(to: CGPoint(x: CGFloat(c+1)*cellSize, y: CGFloat(r+1)*cellSize))
                             ctx.stroke(p, with: .color(color.opacity(0.7)), lineWidth: thick)
                         }
+                    }
+                }
+            }
+
+            // Killer: dashed outlines around cage boundaries
+            if variant == .killer, let killerCages = cages {
+                var cageIdx = Array(repeating: Array(repeating: -1, count: size), count: size)
+                for (i, cage) in killerCages.enumerated() {
+                    for cell in cage.cells where cell[0] < size && cell[1] < size {
+                        cageIdx[cell[0]][cell[1]] = i
+                    }
+                }
+
+                let dashStyle = StrokeStyle(lineWidth: 1.5, dash: [3, 2])
+                let cageColor = color.opacity(0.65)
+
+                // Horizontal cage boundaries
+                for r in 0...size {
+                    for c in 0..<size {
+                        let above = r > 0 ? cageIdx[r-1][c] : -1
+                        let below = r < size ? cageIdx[r][c] : -1
+                        guard above != below else { continue }
+                        var p = Path()
+                        p.move(to:    CGPoint(x: CGFloat(c)   * cellSize, y: CGFloat(r) * cellSize))
+                        p.addLine(to: CGPoint(x: CGFloat(c+1) * cellSize, y: CGFloat(r) * cellSize))
+                        ctx.stroke(p, with: .color(cageColor), style: dashStyle)
+                    }
+                }
+
+                // Vertical cage boundaries
+                for c in 0...size {
+                    for r in 0..<size {
+                        let left  = c > 0 ? cageIdx[r][c-1] : -1
+                        let right = c < size ? cageIdx[r][c] : -1
+                        guard left != right else { continue }
+                        var p = Path()
+                        p.move(to:    CGPoint(x: CGFloat(c) * cellSize, y: CGFloat(r)   * cellSize))
+                        p.addLine(to: CGPoint(x: CGFloat(c) * cellSize, y: CGFloat(r+1) * cellSize))
+                        ctx.stroke(p, with: .color(cageColor), style: dashStyle)
                     }
                 }
             }
@@ -411,12 +452,12 @@ struct ActionButton: View {
 struct NumberPad: View {
     @ObservedObject var game: GameState
 
-    private var numbers: [Int] { Array(1...game.puzzle.gridSize) }
+    private var numbers: [Int] { Array(1...game.puzzle.digitCount) }
 
     var body: some View {
-        // 5-across for 9-grid (1-5 top, 6-9+erase bottom)
-        // 3-across for 6-grid
-        let cols = game.puzzle.gridSize == 6 ? 3 : 5
+        // 5-across for 9-digit (1-5 top, 6-9+erase bottom)
+        // 3-across for 6-digit (mini)
+        let cols = game.puzzle.digitCount == 6 ? 3 : 5
 
         LazyVGrid(
             columns: Array(repeating: GridItem(.flexible(), spacing: SP.sm), count: cols),

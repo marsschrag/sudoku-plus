@@ -207,6 +207,25 @@ struct StreakBadge: View {
     }
 }
 
+/// A single row inside a settings card. Shows a divider below unless isLast is true.
+struct SettingsRow<Content: View>: View {
+    var isLast: Bool = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack { content }
+                .padding(.horizontal, SP.cardPadH)
+                .padding(.vertical, SP.cardPadV)
+            if !isLast {
+                Divider()
+                    .background(Color.spSand)
+                    .padding(.leading, SP.cardPadH)
+            }
+        }
+    }
+}
+
 /// Format elapsed seconds as MM:SS
 func formatTime(_ seconds: Int) -> String {
     String(format: "%02d:%02d", seconds / 60, seconds % 60)
