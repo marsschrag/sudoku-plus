@@ -1,7 +1,7 @@
 """
 Sudoku Plus — Puzzle Generator
 ================================
-Generates puzzle packs and daily pools for all 5 variants.
+Generates puzzle packs and daily pools for all 4 variants.
 Output: puzzles.json — drop directly into your Xcode project.
 
 Variants:
@@ -9,26 +9,19 @@ Variants:
   killer     9x9 with cage sum clues (no given digits)
   butterfly  Four overlapping 9x9 grids on a 12x12 board, digits 1-9
   mini       6x6 Sudoku
-  irregular  9x9 with jigsaw-shaped regions
 
 Usage:
-  python3 generate_puzzles.py              # test run  (~3 min, 5 puzzles each)
-  python3 generate_puzzles.py --full       # full run  (~2-4 hrs, 30+365 each)
-
-Note on irregular: it's the slowest variant (~10-30s per puzzle) because
-the jigsaw solver is more expensive. Run --fast to skip irregular during
-development and add it in a separate pass.
+  python3 generate_puzzles.py              # test run  (~1 min, 5 puzzles each)
+  python3 generate_puzzles.py --full       # full run  (~1-2 hrs, 30+365 each)
 """
 
 import json, random, copy, sys, time
 from datetime import datetime, timezone
 
 FULL_MODE  = "--full"  in sys.argv
-FAST_MODE  = "--fast"  in sys.argv   # skip irregular
 PACK_SIZE  = 30  if FULL_MODE else 3
 DAILY_SIZE = 365 if FULL_MODE else 5
-VARIANTS   = ["standard", "killer", "butterfly", "mini"] + \
-             ([] if FAST_MODE else ["irregular"])
+VARIANTS   = ["standard", "killer", "butterfly", "mini"]
 
 REMOVE = {"easy": 35, "medium": 45, "hard": 52}
 
@@ -255,121 +248,6 @@ def gen_butterfly(diff="medium"):
 
 
 # ══════════════════════════════════════════════════════════
-#  IRREGULAR
-# ══════════════════════════════════════════════════════════
-
-def make_regions():
-    """9 connected regions of exactly 9 cells each."""
-    size=9
-    def nbrs(idx):
-        r,c=divmod(idx,size)
-        return [nr*size+nc for dr,dc in[(-1,0),(1,0),(0,-1),(0,1)]
-                for nr,nc in[(r+dr,c+dc)] if 0<=nr<size and 0<=nc<size]
-
-    for _ in range(200):
-        regions=[-1]*(size*size)
-        rcells=[[] for _ in range(size)]
-        seeds=shuffled(range(size*size))[:size]
-        for i,s in enumerate(seeds):
-            regions[s]=i; rcells[i].append(s)
-        fronts=[set() for _ in range(size)]
-        for i in range(size):
-            for n in nbrs(seeds[i]):
-                if regions[n]==-1: fronts[i].add(n)
-        remaining=size*size-size
-        stalls=0
-        while remaining>0:
-            eligible=[(len(rcells[i]),i) for i in range(size)
-                      if len(rcells[i])<size and fronts[i]]
-            if not eligible:
-                for i in range(size): fronts[i]=set()
-                for cell in range(size*size):
-                    if regions[cell]==-1:
-                        for n in nbrs(cell):
-                            ri=regions[n]
-                            if ri!=-1 and len(rcells[ri])<size:
-                                fronts[ri].add(cell)
-                eligible=[(len(rcells[i]),i) for i in range(size)
-                          if len(rcells[i])<size and fronts[i]]
-                if not eligible:
-                    stalls+=1
-                    if stalls>5: break
-                    continue
-            _,reg=min(eligible)
-            placed=False
-            for cell in shuffled(fronts[reg]):
-                if regions[cell]==-1:
-                    regions[cell]=reg; rcells[reg].append(cell); remaining-=1
-                    fronts[reg].discard(cell)
-                    for n in nbrs(cell):
-                        if regions[n]==-1: fronts[reg].add(n)
-                    placed=True; break
-            if not placed:
-                fronts[reg]={c for c in fronts[reg] if regions[c]==-1}
-        for cell in range(size*size):
-            if regions[cell]==-1:
-                under=[i for i in range(size) if len(rcells[i])<size]
-                if under:
-                    reg=min(under,key=lambda i:len(rcells[i]))
-                    regions[cell]=reg; rcells[reg].append(cell)
-        if all(r>=0 for r in regions) and all(len(rc)==size for rc in rcells):
-            return regions
-    raise RuntimeError("make_regions failed")
-
-def build_region_lookup(regions):
-    size=9
-    rm=[[] for _ in range(size)]
-    for idx,reg in enumerate(regions): rm[reg].append(idx)
-    return [rm[regions[i]] for i in range(size*size)]
-
-def valid_irreg(g,r,c,num,regions,cl,size=9):
-    if not valid_std(g,r,c,num,size): return False
-    for idx in cl[r*size+c]:
-        rr,rc=divmod(idx,size)
-        if g[rr][rc]==num: return False
-    return True
-
-def fill_irreg(g,regions,cl,size=9):
-    for r in range(size):
-        for c in range(size):
-            if g[r][c]==0:
-                for num in shuffled(range(1,size+1)):
-                    if valid_irreg(g,r,c,num,regions,cl):
-                        g[r][c]=num
-                        if fill_irreg(g,regions,cl): return True
-                        g[r][c]=0
-                return False
-    return True
-
-def count_irreg(g,regions,cl,size=9,limit=2):
-    count=[0]
-    def _s(g):
-        for r in range(size):
-            for c in range(size):
-                if g[r][c]==0:
-                    for num in range(1,size+1):
-                        if valid_irreg(g,r,c,num,regions,cl):
-                            g[r][c]=num; _s(g)
-                            if count[0]>=limit: return
-                            g[r][c]=0
-                    return
-        count[0]+=1
-    _s([row[:] for row in g])
-    return count[0]
-
-def gen_irregular(diff="medium"):
-    for _ in range(15):
-        try: regions=make_regions()
-        except: continue
-        cl=build_region_lookup(regions)
-        sol=empty()
-        if not fill_irreg(sol,regions,cl): continue
-        puz=carve(sol,REMOVE[diff],count_fn=lambda g:count_irreg(g,regions,cl))
-        return {"puzzle":puz,"solution":sol,"regions":regions}
-    raise RuntimeError("irregular failed")
-
-
-# ══════════════════════════════════════════════════════════
 #  DISPATCH
 # ══════════════════════════════════════════════════════════
 
@@ -378,7 +256,6 @@ GENS = {
     "killer":    gen_killer,
     "butterfly": gen_butterfly,
     "mini":      gen_mini,
-    "irregular": gen_irregular,
 }
 
 def gen_one(variant, diff="medium"):
@@ -397,8 +274,7 @@ if __name__=="__main__":
 
     print("="*54)
     print("  Sudoku Plus — Puzzle Generator")
-    print(f"  Mode: {'FULL' if FULL_MODE else 'TEST'}"
-          f"{'  (no irregular)' if FAST_MODE else ''}")
+    print(f"  Mode: {'FULL' if FULL_MODE else 'TEST'}")
     print(f"  Variants: {', '.join(VARIANTS)}")
     print(f"  Pack size: {PACK_SIZE}  |  Daily pool: {DAILY_SIZE}")
     print("="*54)
