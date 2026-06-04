@@ -11,13 +11,12 @@ import Foundation
 // MARK: - Variant
 // ─────────────────────────────────────────────────────────
 
-/// The five sudoku variants in Sudoku Plus.
+/// The four sudoku variants in Sudoku Plus.
 enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
     case standard
     case killer
     case butterfly
     case mini
-    case irregular
 
     var id: String { rawValue }
 
@@ -28,7 +27,6 @@ enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
         case .killer:    return "Killer Sudoku"
         case .butterfly: return "Butterfly Sudoku"
         case .mini:      return "Mini Sudoku"
-        case .irregular: return "Jigsaw Sudoku"
         }
     }
 
@@ -43,8 +41,6 @@ enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
             return "Four interlocking 9×9 grids on a 12×12 board — digits 1–9 in each."
         case .mini:
             return "A quicker 6×6 version — perfect for a short break."
-        case .irregular:
-            return "Jigsaw-shaped regions replace the usual 3×3 boxes."
         }
     }
 
@@ -120,10 +116,6 @@ struct Puzzle: Codable, Identifiable, Equatable, Hashable {
     // Killer only
     let cages: [KillerCage]?
 
-    // Irregular only
-    /// Flat array of region IDs, index = row*gridSize+col.
-    let regions: [Int]?
-
     // ── Convenience ─────────────────────────────────────
 
     /// The effective grid dimension.
@@ -134,11 +126,6 @@ struct Puzzle: Codable, Identifiable, Equatable, Hashable {
 
     /// Whether this is a "daily" puzzle (id starts with "daily_").
     var isDaily: Bool { id.hasPrefix("daily_") }
-
-    /// Return the region ID for a cell (irregular only).
-    func region(row: Int, col: Int) -> Int? {
-        regions?[row * gridSize + col]
-    }
 
     /// Return the cage containing a given cell (killer only).
     func cage(row: Int, col: Int) -> KillerCage? {

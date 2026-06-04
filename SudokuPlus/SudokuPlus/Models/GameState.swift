@@ -333,12 +333,6 @@ final class GameState: ObservableObject {
             return (ar/3 == br/3) && (ac/3 == bc/3)
         case .mini:
             return (ar/2 == br/2) && (ac/3 == bc/3)
-        case .irregular:
-            guard let ra = puzzle.region(row: ar, col: ac),
-                  let rb = puzzle.region(row: br, col: bc) else {
-                return (ar/3 == br/3) && (ac/3 == bc/3)
-            }
-            return ra == rb
         case .butterfly:
             for (ro, co) in [(0, 0), (0, 3), (3, 0), (3, 3)] {
                 let aIn = ar >= ro && ar < ro+9 && ac >= co && ac < co+9

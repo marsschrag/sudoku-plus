@@ -37,7 +37,6 @@ private let registeredPacks: [PackProduct] = [
     PackProduct(variant: .killer,    packNumber: 2, productID: "com.yourname.sudokuplus.pack.killer.02"),
     PackProduct(variant: .butterfly,  packNumber: 2, productID: "com.yourname.sudokuplus.pack.butterfly.02"),
     PackProduct(variant: .mini,      packNumber: 2, productID: "com.yourname.sudokuplus.pack.mini.02"),
-    PackProduct(variant: .irregular, packNumber: 2, productID: "com.yourname.sudokuplus.pack.irregular.02"),
     // Add pack 3, 4 etc. as you generate them
 ]
 

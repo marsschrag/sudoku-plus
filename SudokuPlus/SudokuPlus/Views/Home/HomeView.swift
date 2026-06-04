@@ -256,8 +256,6 @@ struct VariantIcon: View {
             Image(systemName: "butterfly")
         case .mini:
             Image(systemName: "rectangle.grid.2x2")
-        case .irregular:
-            Image(systemName: "puzzlepiece")
         }
     }
 }
