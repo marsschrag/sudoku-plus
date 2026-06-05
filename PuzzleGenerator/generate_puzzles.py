@@ -23,7 +23,7 @@ PACK_SIZE  = 30  if FULL_MODE else 3
 DAILY_SIZE = 365 if FULL_MODE else 5
 VARIANTS   = ["standard", "killer", "butterfly", "mini"]
 
-REMOVE = {"easy": 35, "medium": 45, "hard": 52}
+REMOVE = {"easy": 35, "medium": 45, "hard": 52, "extreme": 62}
 
 
 # ══════════════════════════════════════════════════════════
@@ -92,6 +92,16 @@ def carve(solution, removals, size=9, bh=3, bw=3, count_fn=None):
             puzzle[r][c] = bak
     return puzzle
 
+def extreme_carve(solution, target, size=9, bh=3, bw=3, count_fn=None, attempts=5):
+    """Carve multiple times with different random orderings, return the most sparse result."""
+    best, best_empty = None, 0
+    for _ in range(attempts):
+        puz = carve(solution, target, size, bh, bw, count_fn)
+        empty_cells = sum(puz[r][c] == 0 for r in range(size) for c in range(size))
+        if empty_cells > best_empty:
+            best_empty, best = empty_cells, puz
+    return best
+
 
 # ══════════════════════════════════════════════════════════
 #  STANDARD
@@ -99,7 +109,8 @@ def carve(solution, removals, size=9, bh=3, bw=3, count_fn=None):
 
 def gen_standard(diff="medium"):
     sol = empty(); fill_std(sol)
-    puz = carve(sol, REMOVE[diff])
+    carve_fn = extreme_carve if diff == "extreme" else carve
+    puz = carve_fn(sol, REMOVE[diff])
     return {"puzzle": puz, "solution": sol}
 
 
@@ -109,8 +120,9 @@ def gen_standard(diff="medium"):
 
 def gen_mini(diff="medium"):
     sol = empty(6); fill_std(sol, 6, 2, 3)
-    remove = {"easy": 18, "medium": 22, "hard": 26}[diff]
-    puz = carve(sol, remove, 6, 2, 3)
+    remove = {"easy": 18, "medium": 22, "hard": 26, "extreme": 30}[diff]
+    carve_fn = extreme_carve if diff == "extreme" else carve
+    puz = carve_fn(sol, remove, 6, 2, 3)
     return {"puzzle": puz, "solution": sol, "size": 6}
 
 
@@ -118,7 +130,7 @@ def gen_mini(diff="medium"):
 #  KILLER
 # ══════════════════════════════════════════════════════════
 
-def make_cages(solution):
+def make_cages(solution, max_cage=4):
     size = 9
     done = [[False]*size for _ in range(size)]
     cages = []
@@ -129,7 +141,7 @@ def make_cages(solution):
         for c in range(size):
             if done[r][c]: continue
             cage = [(r,c)]; done[r][c] = True
-            target = random.randint(2,4)
+            target = random.randint(max(2, max_cage-2), max_cage)
             front = [n for n in adj(r,c) if not done[n[0]][n[1]]]
             while len(cage) < target and front:
                 pr,pc = random.choice(front)
@@ -147,7 +159,8 @@ def make_cages(solution):
 
 def gen_killer(diff="medium"):
     sol = empty(); fill_std(sol)
-    return {"puzzle": empty(), "solution": sol, "cages": make_cages(sol)}
+    max_cage = 8 if diff == "extreme" else 4
+    return {"puzzle": empty(), "solution": sol, "cages": make_cages(sol, max_cage)}
 
 
 # ══════════════════════════════════════════════════════════
@@ -237,12 +250,13 @@ def count_butterfly(g, limit=2):
     return count[0]
 
 def gen_butterfly(diff="medium"):
-    remove = {"easy": 62, "medium": 80, "hard": 92}[diff]
+    remove = {"easy": 62, "medium": 80, "hard": 92, "extreme": 112}[diff]
     for _ in range(20):
         sol = empty(12)
         if not fill_butterfly(sol):
             continue
-        puz = carve(sol, remove, 12, count_fn=count_butterfly)
+        carve_fn = extreme_carve if diff == "extreme" else carve
+        puz = carve_fn(sol, remove, 12, count_fn=count_butterfly)
         return {"puzzle": puz, "solution": sol}
     raise RuntimeError("butterfly fill failed")
 

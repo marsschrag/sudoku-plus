@@ -48,12 +48,29 @@ final class PuzzleManager: ObservableObject {
 
         do {
             let data = try Data(contentsOf: url)
-            let bank = try JSONDecoder().decode(PuzzleBank.self, from: data)
+            var bank = try JSONDecoder().decode(PuzzleBank.self, from: data)
+
+            if let paidURL = Bundle.main.url(forResource: "paid_puzzles1", withExtension: "json"),
+               let paidData = try? Data(contentsOf: paidURL),
+               let paidBank = try? JSONDecoder().decode(PuzzleBank.self, from: paidData) {
+                bank = merging(bank, with: paidBank)
+            }
+
             ingest(bank)
             isLoaded = true
         } catch {
             loadError = "Failed to load puzzles: \(error.localizedDescription)"
         }
+    }
+
+    private func merging(_ base: PuzzleBank, with paid: PuzzleBank) -> PuzzleBank {
+        var merged = base.packs
+        for (variant, packDict) in paid.packs {
+            for (key, puzzles) in packDict {
+                merged[variant, default: [:]][key] = puzzles
+            }
+        }
+        return PuzzleBank(meta: base.meta, packs: merged, daily: base.daily)
     }
 
     // Converts PuzzleBank into the typed structures the app uses.

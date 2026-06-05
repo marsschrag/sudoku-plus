@@ -9,6 +9,12 @@ struct HomeView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @State private var selectedPack: PuzzlePack?
 
+    private var premiumPacks: [PuzzlePack] {
+        SudokuVariant.allCases.flatMap { variant in
+            puzzleManager.packs(for: variant).filter { $0.packNumber > 1 }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
@@ -59,15 +65,15 @@ struct HomeView: View {
                     }
                     .padding(.bottom, SP.xl)
 
-                    // ── Packs ─────────────────────────────
-                    Text("Puzzle Packs")
+                    // ── Free Packs ────────────────────────────
+                    Text("Free Packs")
                         .spSectionLabel()
                         .padding(.horizontal, SP.xl)
                         .padding(.bottom, SP.sm)
 
                     VStack(spacing: SP.sm) {
                         ForEach(SudokuVariant.allCases, id: \.id) { variant in
-                            ForEach(puzzleManager.packs(for: variant)) { pack in
+                            if let pack = puzzleManager.pack(variant: variant, number: 1) {
                                 NavigationLink(value: pack) {
                                     PackCard(pack: pack)
                                 }
@@ -77,6 +83,25 @@ struct HomeView: View {
                     }
                     .padding(.horizontal, SP.xl)
                     .padding(.bottom, SP.xl)
+
+                    // ── Premium Packs ─────────────────────────
+                    if !premiumPacks.isEmpty {
+                        Text("Premium Packs")
+                            .spSectionLabel()
+                            .padding(.horizontal, SP.xl)
+                            .padding(.bottom, SP.sm)
+
+                        VStack(spacing: SP.sm) {
+                            ForEach(premiumPacks) { pack in
+                                NavigationLink(value: pack) {
+                                    PackCard(pack: pack)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, SP.xl)
+                        .padding(.bottom, SP.xl)
+                    }
                 }
             }
             .navigationDestination(for: Puzzle.self) { puzzle in
@@ -220,7 +245,7 @@ struct LockBadge: View {
 
     private var priceString: String {
         guard let pp = iapManager.packProduct(variant: variant, packNumber: packNumber),
-              let product = iapManager.product(for: pp) else { return "$2.99" }
+              let product = iapManager.product(for: pp) else { return "$0.99" }
         return product.displayPrice
     }
 

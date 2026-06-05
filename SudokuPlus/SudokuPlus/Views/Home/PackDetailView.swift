@@ -3,6 +3,7 @@
 
 import SwiftUI
 import StoreKit
+import AuthenticationServices
 
 struct PackDetailView: View {
     @EnvironmentObject var progressStore: ProgressStore
@@ -233,7 +234,9 @@ struct PuzzleRow: View {
 
 struct LockedPackBanner: View {
     @EnvironmentObject var iapManager: IAPManager
+    @EnvironmentObject var authService: AuthService
     @State private var isPurchasing = false
+    @State private var showSignInSheet = false
     let variant: SudokuVariant
     let packNumber: Int
 
@@ -242,22 +245,34 @@ struct LockedPackBanner: View {
     }
     private var priceString: String {
         guard let pp = packProduct,
-              let product = iapManager.product(for: pp) else { return "$2.99" }
+              let product = iapManager.product(for: pp) else { return "$0.99" }
         return product.displayPrice
     }
+    private var isSignedIn: Bool { authService.currentUser != nil }
 
     var body: some View {
         VStack(spacing: SP.md) {
             HStack(spacing: SP.sm) {
                 Image(systemName: "lock.fill")
                     .foregroundColor(.spDark)
-                Text("This pack requires a one-time purchase.")
-                    .font(.spBody(13))
-                    .foregroundColor(.spDark)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("This pack requires a one-time purchase.")
+                        .font(.spBody(13))
+                        .foregroundColor(.spDark)
+                    if !isSignedIn {
+                        Text("An account is required to purchase.")
+                            .font(.spBody(11))
+                            .foregroundColor(.spTextMuted)
+                    }
+                }
                 Spacer()
             }
 
             Button {
+                if !isSignedIn {
+                    showSignInSheet = true
+                    return
+                }
                 guard let pp = packProduct else { return }
                 isPurchasing = true
                 Task {
@@ -269,7 +284,7 @@ struct LockedPackBanner: View {
                     if isPurchasing {
                         ProgressView().tint(.spCream)
                     } else {
-                        Text("Unlock for \(priceString)")
+                        Text(isSignedIn ? "Unlock for \(priceString)" : "Sign In to Purchase")
                             .font(.spBody(14, weight: .medium))
                             .foregroundColor(.spCream)
                     }
@@ -283,5 +298,29 @@ struct LockedPackBanner: View {
         }
         .padding(SP.lg)
         .spCard(background: Color.spSand)
+        .sheet(isPresented: $showSignInSheet) {
+            PurchaseSignInSheet()
+                .environmentObject(authService)
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────
+// MARK: - Purchase Sign-In Sheet
+// ─────────────────────────────────────────────────────────
+
+private struct PurchaseSignInSheet: View {
+    @EnvironmentObject var authService: AuthService
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        LaunchAuthView()
+            .environmentObject(authService)
+            .onChange(of: authService.currentUser) { _, newUser in
+                if newUser != nil { dismiss() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .skipAuth)) { _ in
+                dismiss()
+            }
     }
 }
