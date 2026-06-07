@@ -91,9 +91,12 @@ final class GameState: ObservableObject {
 
     // ── Init ─────────────────────────────────────────────
 
-    init(puzzle: Puzzle, maxMistakes: Int = 3) {
+    init(puzzle: Puzzle, maxMistakes: Int? = nil) {
         self.puzzle      = puzzle
-        self.maxMistakes = maxMistakes
+        // Read from UserDefaults so the Profile setting takes effect;
+        // fall back to 3 if the key has never been written.
+        let stored = UserDefaults.standard.object(forKey: "sp_maxMistakes") as? Int
+        self.maxMistakes = maxMistakes ?? stored ?? 3
 
         let size = puzzle.gridSize
         self.grid  = puzzle.puzzle.map { $0 }  // mutable copy
@@ -185,9 +188,9 @@ final class GameState: ObservableObject {
 
         let correct = puzzle.solution[row][col] == digit
 
-        if !correct {
+        if !correct && maxMistakes > 0 {
             mistakeCount += 1
-            if maxMistakes > 0 && mistakeCount >= maxMistakes {
+            if mistakeCount >= maxMistakes {
                 isFailed = true
                 stopTimer()
             }

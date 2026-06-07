@@ -278,9 +278,58 @@ struct VariantIcon: View {
         case .killer:
             Image(systemName: "grid.circle")
         case .butterfly:
-            Image(systemName: "butterfly")
+            ButterflyShape()
         case .mini:
             Image(systemName: "rectangle.grid.2x2")
         }
+    }
+}
+
+/// Flat butterfly silhouette drawn with bezier curves.
+/// Upper wings are wide and shallow; lower wings are narrow and small.
+struct ButterflyShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let w = rect.width, h = rect.height
+        let mx = rect.midX
+        let my = rect.midY - h * 0.06
+
+        // Upper-left wing — wide, sweeping outward
+        p.move(to: CGPoint(x: mx, y: my))
+        p.addCurve(to: CGPoint(x: mx - w * 0.44, y: my - h * 0.24),
+                   control1: CGPoint(x: mx - w * 0.10, y: my - h * 0.46),
+                   control2: CGPoint(x: mx - w * 0.38, y: my - h * 0.42))
+        p.addCurve(to: CGPoint(x: mx, y: my),
+                   control1: CGPoint(x: mx - w * 0.44, y: my - h * 0.04),
+                   control2: CGPoint(x: mx - w * 0.06, y: my))
+
+        // Upper-right wing (mirror)
+        p.move(to: CGPoint(x: mx, y: my))
+        p.addCurve(to: CGPoint(x: mx + w * 0.44, y: my - h * 0.24),
+                   control1: CGPoint(x: mx + w * 0.10, y: my - h * 0.46),
+                   control2: CGPoint(x: mx + w * 0.38, y: my - h * 0.42))
+        p.addCurve(to: CGPoint(x: mx, y: my),
+                   control1: CGPoint(x: mx + w * 0.44, y: my - h * 0.04),
+                   control2: CGPoint(x: mx + w * 0.06, y: my))
+
+        // Lower-left wing — narrow, compact
+        p.move(to: CGPoint(x: mx, y: my + h * 0.02))
+        p.addCurve(to: CGPoint(x: mx - w * 0.22, y: my + h * 0.36),
+                   control1: CGPoint(x: mx - w * 0.02, y: my + h * 0.34),
+                   control2: CGPoint(x: mx - w * 0.20, y: my + h * 0.40))
+        p.addCurve(to: CGPoint(x: mx, y: my + h * 0.02),
+                   control1: CGPoint(x: mx - w * 0.22, y: my + h * 0.12),
+                   control2: CGPoint(x: mx - w * 0.05, y: my + h * 0.02))
+
+        // Lower-right wing (mirror)
+        p.move(to: CGPoint(x: mx, y: my + h * 0.02))
+        p.addCurve(to: CGPoint(x: mx + w * 0.22, y: my + h * 0.36),
+                   control1: CGPoint(x: mx + w * 0.02, y: my + h * 0.34),
+                   control2: CGPoint(x: mx + w * 0.20, y: my + h * 0.40))
+        p.addCurve(to: CGPoint(x: mx, y: my + h * 0.02),
+                   control1: CGPoint(x: mx + w * 0.22, y: my + h * 0.12),
+                   control2: CGPoint(x: mx + w * 0.05, y: my + h * 0.02))
+
+        return p
     }
 }

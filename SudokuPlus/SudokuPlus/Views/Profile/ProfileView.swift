@@ -2,12 +2,15 @@
 // Sudoku Plus — Profile Tab
 
 import SwiftUI
+import StoreKit
 
 struct ProfileView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var iapManager:    IAPManager
     @EnvironmentObject var authService:   AuthService
     @EnvironmentObject var syncService:   SyncService
+
+    @Environment(\.requestReview) var requestReview
 
     @AppStorage("sp_maxMistakes")  var maxMistakes: Int   = 3
     @AppStorage("sp_showTimer")    var showTimer: Bool    = true
@@ -116,14 +119,28 @@ struct ProfileView: View {
 
                     VStack(spacing: 1) {
                         SettingsRow {
-                            Text("Rate Sudoku+").font(.spBody(15)).foregroundColor(.spDark)
-                            Spacer()
-                            Image(systemName: "star").font(.system(size: 14)).foregroundColor(.spTan)
+                            Button {
+                                requestReview()
+                            } label: {
+                                HStack {
+                                    Text("Rate Sudoku+").font(.spBody(15)).foregroundColor(.spDark)
+                                    Spacer()
+                                    Image(systemName: "star").font(.system(size: 14)).foregroundColor(.spTan)
+                                }
+                            }.buttonStyle(.plain)
                         }
                         SettingsRow {
-                            Text("Contact Us").font(.spBody(15)).foregroundColor(.spDark)
-                            Spacer()
-                            Image(systemName: "envelope").font(.system(size: 14)).foregroundColor(.spTan)
+                            Button {
+                                if let url = URL(string: "mailto:daisychainapps@gmail.com?subject=Sudoku%2B%20Support") {
+                                    UIApplication.shared.open(url)
+                                }
+                            } label: {
+                                HStack {
+                                    Text("Contact Us").font(.spBody(15)).foregroundColor(.spDark)
+                                    Spacer()
+                                    Image(systemName: "envelope").font(.system(size: 14)).foregroundColor(.spTan)
+                                }
+                            }.buttonStyle(.plain)
                         }
                         SettingsRow(isLast: true) {
                             Text("Version").font(.spBody(15)).foregroundColor(.spDark)

@@ -29,8 +29,8 @@ extension Color {
     // Game board
     static let spCellGiven    = Color.spSand
     static let spCellEmpty    = Color.spCream
-    static let spCellSelected = Color(hex: "#484D3F").opacity(0.12)
-    static let spCellPeer     = Color(hex: "#A9B8AC").opacity(0.18)
+    static let spCellSelected = Color(hex: "#484D3F").opacity(0.18)
+    static let spCellPeer     = Color(hex: "#A9B8AC").opacity(0.08)
     static let spCellCorrect  = Color(hex: "#A9B8AC").opacity(0.25)
     static let spCellError    = Color(hex: "#C17B6A").opacity(0.20)
     static let spErrorText    = Color(hex: "#B05A45")
@@ -183,9 +183,10 @@ struct DifficultyBadge: View {
     }
     private var dotColor: Color {
         switch difficulty {
-        case .easy:   return .spBackground
-        case .medium: return .spTan
-        case .hard:   return .spDark
+        case .easy:    return .spBackground
+        case .medium:  return .spTan
+        case .hard:    return .spDark
+        case .extreme: return .spDark
         }
     }
 }

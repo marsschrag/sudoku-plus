@@ -89,9 +89,9 @@ struct GameTopBar: View {
             }
             Spacer()
             HStack(spacing: SP.lg) {
-                // Mistake indicators
-                if game.puzzle.variant != .killer { // killer has no given digits
-                    MistakeIndicator(mistakes: game.mistakeCount, max: 3)
+                // Mistake indicators — hidden in unlimited mode
+                if game.puzzle.variant != .killer && game.maxMistakes > 0 {
+                    MistakeIndicator(mistakes: game.mistakeCount, max: game.maxMistakes)
                 }
                 // Timer
                 if showTimer {
@@ -156,7 +156,6 @@ struct SudokuBoardView: View {
                 // Grid lines overlay
                 BoardGridLines(size: size, cellSize: cellSize,
                                variant: game.puzzle.variant,
-                               regions: game.puzzle.regions,
                                cages: game.puzzle.cages)
             }
             .frame(width: boardSize, height: boardSize)
@@ -190,9 +189,8 @@ struct CellView: View {
         if isConflict    { return .spCellError }
         if isPeer        { return .spCellPeer }
         switch state {
-        case .given:         return .spCellGiven
-        case .correct:       return .spCellCorrect
-        default:             return .spCellEmpty
+        case .given: return .spCellGiven
+        default:     return .spCellEmpty
         }
     }
 
@@ -289,7 +287,6 @@ struct BoardGridLines: View {
     let size: Int
     let cellSize: CGFloat
     let variant: SudokuVariant
-    let regions: [Int]?
     var cages: [KillerCage]? = nil
 
     var body: some View {
@@ -306,7 +303,6 @@ struct BoardGridLines: View {
                 switch variant {
                 case .mini:                          isBold = i % 2 == 0  // 2-row boxes
                 case .standard, .killer, .butterfly: isBold = i % 3 == 0
-                case .irregular:                     isBold = (i == 0 || i == size)
                 }
                 var p = Path()
                 p.move(to:    CGPoint(x: 0,         y: pos))
@@ -322,34 +318,12 @@ struct BoardGridLines: View {
                 switch variant {
                 case .mini:                          isBold = i % 3 == 0  // 3-col boxes
                 case .standard, .killer, .butterfly: isBold = i % 3 == 0
-                case .irregular:                     isBold = (i == 0 || i == size)
                 }
                 var p = Path()
                 p.move(to:    CGPoint(x: pos, y: 0))
                 p.addLine(to: CGPoint(x: pos, y: boardSize))
                 ctx.stroke(p, with: .color(color.opacity(isBold ? 0.6 : 0.15)),
                            lineWidth: isBold ? thick : thin)
-            }
-
-            // Irregular: thick borders between different regions
-            if variant == .irregular, let regs = regions {
-                for r in 0..<size {
-                    for c in 0..<size {
-                        let myReg = regs[r * size + c]
-                        if c + 1 < size && regs[r * size + c + 1] != myReg {
-                            var p = Path()
-                            p.move(to:    CGPoint(x: CGFloat(c+1)*cellSize, y: CGFloat(r)*cellSize))
-                            p.addLine(to: CGPoint(x: CGFloat(c+1)*cellSize, y: CGFloat(r+1)*cellSize))
-                            ctx.stroke(p, with: .color(color.opacity(0.7)), lineWidth: thick)
-                        }
-                        if r + 1 < size && regs[(r+1) * size + c] != myReg {
-                            var p = Path()
-                            p.move(to:    CGPoint(x: CGFloat(c)*cellSize,   y: CGFloat(r+1)*cellSize))
-                            p.addLine(to: CGPoint(x: CGFloat(c+1)*cellSize, y: CGFloat(r+1)*cellSize))
-                            ctx.stroke(p, with: .color(color.opacity(0.7)), lineWidth: thick)
-                        }
-                    }
-                }
             }
 
             // Killer: dashed outlines around cage boundaries

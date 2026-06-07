@@ -62,15 +62,16 @@ enum SudokuVariant: String, Codable, CaseIterable, Hashable, Identifiable {
 // ─────────────────────────────────────────────────────────
 
 enum Difficulty: String, Codable, CaseIterable, Identifiable {
-    case easy, medium, hard
+    case easy, medium, hard, extreme
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
-        case .easy:   return "Easy"
-        case .medium: return "Medium"
-        case .hard:   return "Hard"
+        case .easy:    return "Easy"
+        case .medium:  return "Medium"
+        case .hard:    return "Hard"
+        case .extreme: return "Extreme"
         }
     }
 }

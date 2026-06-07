@@ -33,10 +33,10 @@ struct PackProduct {
 // Add one entry per purchasable pack. Pack 1 of each variant
 // is free (bundled), so start at packNumber: 2.
 private let registeredPacks: [PackProduct] = [
-    PackProduct(variant: .standard,  packNumber: 2, productID: "com.yourname.sudokuplus.pack.standard.02"),
-    PackProduct(variant: .killer,    packNumber: 2, productID: "com.yourname.sudokuplus.pack.killer.02"),
-    PackProduct(variant: .butterfly,  packNumber: 2, productID: "com.yourname.sudokuplus.pack.butterfly.02"),
-    PackProduct(variant: .mini,      packNumber: 2, productID: "com.yourname.sudokuplus.pack.mini.02"),
+    PackProduct(variant: .standard,  packNumber: 2, productID: "com.mars.sudokuplus.pack.standard.02"),
+    PackProduct(variant: .killer,    packNumber: 2, productID: "com.mars.sudokuplus.pack.killer.02"),
+    PackProduct(variant: .butterfly,  packNumber: 2, productID: "com.mars.sudokuplus.pack.butterfly.02"),
+    PackProduct(variant: .mini,      packNumber: 2, productID: "com.mars.sudokuplus.pack.mini.02"),
     // Add pack 3, 4 etc. as you generate them
 ]
 
