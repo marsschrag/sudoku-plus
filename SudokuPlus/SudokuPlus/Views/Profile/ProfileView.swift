@@ -12,7 +12,7 @@ struct ProfileView: View {
 
     @Environment(\.requestReview) var requestReview
 
-    @AppStorage("sp_maxMistakes")  var maxMistakes: Int   = 3
+    @AppStorage("sp_maxMistakes")  var maxMistakes: Int   = 5
     @AppStorage("sp_showTimer")    var showTimer: Bool    = true
     @AppStorage("sp_soundEnabled") var soundEnabled: Bool = true
 
@@ -63,6 +63,8 @@ struct ProfileView: View {
                             Spacer()
                             Picker("", selection: $maxMistakes) {
                                 Text("3 strikes").tag(3)
+                                Text("5 strikes").tag(5)
+                                Text("10 strikes").tag(10)
                                 Text("Unlimited").tag(0)
                             }
                             .pickerStyle(.menu).tint(.spTan)
@@ -131,7 +133,7 @@ struct ProfileView: View {
                         }
                         SettingsRow {
                             Button {
-                                if let url = URL(string: "mailto:daisychainapps@gmail.com?subject=Sudoku%2B%20Support") {
+                                if let url = URL(string: "https://marsschrag.github.io/sudoku-plus/support.html") {
                                     UIApplication.shared.open(url)
                                 }
                             } label: {
@@ -151,6 +153,33 @@ struct ProfileView: View {
                     }
                     .spCard()
                     .padding(.horizontal, SP.xl)
+                    .padding(.bottom, SP.xl)
+
+                    // Legal links
+                    HStack(spacing: SP.lg) {
+                        Button {
+                            if let url = URL(string: "https://marsschrag.github.io/sudoku-plus/privacy-policy.html") {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            Text("Privacy Policy")
+                                .font(.spBody(12))
+                                .foregroundColor(.spTextMuted)
+                                .underline()
+                        }.buttonStyle(.plain)
+
+                        Button {
+                            if let url = URL(string: "https://marsschrag.github.io/sudoku-plus/terms-of-use.html") {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            Text("Terms of Use")
+                                .font(.spBody(12))
+                                .foregroundColor(.spTextMuted)
+                                .underline()
+                        }.buttonStyle(.plain)
+                    }
+                    .frame(maxWidth: .infinity)
                     .padding(.bottom, SP.xl)
                 }
             }

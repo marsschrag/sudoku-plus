@@ -93,22 +93,68 @@ final class GameState: ObservableObject {
 
     init(puzzle: Puzzle, maxMistakes: Int? = nil) {
         self.puzzle      = puzzle
-        // Read from UserDefaults so the Profile setting takes effect;
-        // fall back to 3 if the key has never been written.
         let stored = UserDefaults.standard.object(forKey: "sp_maxMistakes") as? Int
         self.maxMistakes = maxMistakes ?? stored ?? 3
 
         let size = puzzle.gridSize
-        self.grid  = puzzle.puzzle.map { $0 }  // mutable copy
-        self.notes = Array(
-            repeating: Array(repeating: Set<Int>(), count: size),
-            count: size
-        )
         self.cellStates = Array(
             repeating: Array(repeating: CellState.empty, count: size),
             count: size
         )
+
+        // Already completed — show solved board with stats from the record
+        if ProgressStore.shared.isCompleted(puzzleID: puzzle.id) {
+            self.grid  = puzzle.solution.map { $0 }
+            self.notes = Array(repeating: Array(repeating: Set<Int>(), count: size), count: size)
+            self.isComplete = true
+            if let record = ProgressStore.shared.completionRecord(for: puzzle.id) {
+                self.elapsedSeconds = record.elapsedSeconds
+                self.mistakeCount   = record.mistakeCount
+            }
+        }
+        // Restore in-progress save if one exists for this puzzle
+        else if let saved = ProgressStore.shared.loadProgress(for: puzzle.id),
+                saved.grid.count == size,
+                saved.notes.count == size,
+                saved.grid.allSatisfy({ $0.count == size }),
+                saved.notes.allSatisfy({ $0.count == size }) {
+            self.grid           = saved.grid
+            self.notes          = saved.notes
+            self.elapsedSeconds = saved.elapsedSeconds
+            self.mistakeCount   = saved.mistakeCount
+        } else {
+            self.grid  = puzzle.puzzle.map { $0 }
+            self.notes = Array(repeating: Array(repeating: Set<Int>(), count: size), count: size)
+        }
         rebuildCellStates()
+    }
+
+    func restart() {
+        let size = puzzle.gridSize
+        stopTimer()
+        grid        = puzzle.puzzle.map { $0 }
+        notes       = Array(repeating: Array(repeating: Set<Int>(), count: size), count: size)
+        elapsedSeconds = 0
+        mistakeCount   = 0
+        isComplete     = false
+        isFailed       = false
+        selectedCell   = nil
+        undoStack      = []
+        rebuildCellStates()
+        ProgressStore.shared.removeCompletion(for: puzzle.id)
+        ProgressStore.shared.clearProgress(for: puzzle.id)
+    }
+
+    func saveProgress() {
+        let progress = SavedGameProgress(
+            puzzleID: puzzle.id,
+            grid: grid,
+            notes: notes,
+            elapsedSeconds: elapsedSeconds,
+            mistakeCount: mistakeCount,
+            savedAt: Date()
+        )
+        ProgressStore.shared.saveProgress(progress)
     }
 
     // ─────────────────────────────────────────────────────
@@ -271,6 +317,7 @@ final class GameState: ObservableObject {
         }
         isComplete = true
         stopTimer()
+        ProgressStore.shared.clearProgress(for: puzzle.id)
 
         // Persist the result
         ProgressStore.shared.recordCompletion(
@@ -329,15 +376,26 @@ final class GameState: ObservableObject {
         let (ar, ac) = a
         let (br, bc) = b
 
-        if ar == br || ac == bc { return true }
-
         switch puzzle.variant {
-        case .standard, .killer:
-            return (ar/3 == br/3) && (ac/3 == bc/3)
-        case .mini:
-            return (ar/2 == br/2) && (ac/3 == bc/3)
         case .butterfly:
-            for (ro, co) in [(0, 0), (0, 3), (3, 0), (3, 3)] {
+            let subGrids: [(Int, Int)] = [(0, 0), (0, 3), (3, 0), (3, 3)]
+            // For any center cell (rows 3-8, cols 3-8), constrain to its primary sub-grid
+            // so the highlight stays to a 9-cell row/column instead of spanning all 12.
+            // We check BOTH cells — if either is in the center we use that cell's primary.
+            let aPrimary: (Int, Int)? = (ar >= 3 && ar < 9 && ac >= 3 && ac < 9)
+                ? (ar < 6 ? 0 : 3, ac < 6 ? 0 : 3) : nil
+            let bPrimary: (Int, Int)? = (br >= 3 && br < 9 && bc >= 3 && bc < 9)
+                ? (br < 6 ? 0 : 3, bc < 6 ? 0 : 3) : nil
+            if let (ro, co) = aPrimary ?? bPrimary {
+                let aIn = ar >= ro && ar < ro+9 && ac >= co && ac < co+9
+                let bIn = br >= ro && br < ro+9 && bc >= co && bc < co+9
+                guard aIn && bIn else { return false }
+                let (alr, alc) = (ar-ro, ac-co)
+                let (blr, blc) = (br-ro, bc-co)
+                return alr == blr || alc == blc || (alr/3 == blr/3 && alc/3 == blc/3)
+            }
+            // Both cells in outer regions: check all shared sub-grids.
+            for (ro, co) in subGrids {
                 let aIn = ar >= ro && ar < ro+9 && ac >= co && ac < co+9
                 let bIn = br >= ro && br < ro+9 && bc >= co && bc < co+9
                 guard aIn && bIn else { continue }
@@ -347,6 +405,20 @@ final class GameState: ObservableObject {
                 if alr/3 == blr/3 && alc/3 == blc/3 { return true }
             }
             return false
+        default:
+            if ar == br || ac == bc { return true }
+            switch puzzle.variant {
+            case .standard:
+                return (ar/3 == br/3) && (ac/3 == bc/3)
+            case .killer:
+                guard let cageA = puzzle.cage(row: ar, col: ac),
+                      let cageB = puzzle.cage(row: br, col: bc) else { return false }
+                return cageA == cageB
+            case .mini:
+                return (ar/2 == br/2) && (ac/3 == bc/3)
+            case .butterfly:
+                return false
+            }
         }
     }
 

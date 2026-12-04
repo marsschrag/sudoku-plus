@@ -35,6 +35,7 @@ struct SudokuPlusApp: App {
                         .transition(.opacity)
                 }
             }
+            .preferredColorScheme(.light)
             .animation(.easeInOut(duration: 0.3), value: showLaunchAuth)
             .task {
                 // 1. Check for existing session

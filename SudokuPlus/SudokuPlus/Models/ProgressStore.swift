@@ -8,6 +8,19 @@ import Foundation
 import Combine
 
 // ─────────────────────────────────────────────────────────
+// MARK: - SavedGameProgress
+// ─────────────────────────────────────────────────────────
+
+struct SavedGameProgress: Codable {
+    let puzzleID: String
+    let grid: [[Int]]
+    let notes: [[Set<Int>]]
+    let elapsedSeconds: Int
+    let mistakeCount: Int
+    let savedAt: Date
+}
+
+// ─────────────────────────────────────────────────────────
 // MARK: - CompletionRecord
 // ─────────────────────────────────────────────────────────
 
@@ -46,6 +59,7 @@ final class ProgressStore: ObservableObject {
         static let records       = "sp_records"
         static let streaks       = "sp_streaks"
         static let lastDailyDate = "sp_lastDailyDate"
+        static let savedProgress = "sp_savedProgress"
     }
 
     private let defaults = UserDefaults.standard
@@ -61,6 +75,16 @@ final class ProgressStore: ObservableObject {
     /// True if the puzzle with this ID has been completed.
     func isCompleted(puzzleID: String) -> Bool {
         completedIDs.contains(puzzleID)
+    }
+
+    func completionRecord(for puzzleID: String) -> CompletionRecord? {
+        records.first { $0.puzzleID == puzzleID }
+    }
+
+    func removeCompletion(for puzzleID: String) {
+        completedIDs.remove(puzzleID)
+        records.removeAll { $0.puzzleID == puzzleID }
+        saveToDisk()
     }
 
     /// Record a puzzle completion.
@@ -115,6 +139,35 @@ final class ProgressStore: ObservableObject {
     /// The longest daily streak ever recorded for a variant.
     func longestStreak(for variant: SudokuVariant) -> Int {
         longestStreaks[variant.rawValue] ?? 0
+    }
+
+    // ── In-progress saves ────────────────────────────────
+
+    func saveProgress(_ progress: SavedGameProgress) {
+        var all = allSavedProgress()
+        all[progress.puzzleID] = progress
+        if let data = try? JSONEncoder().encode(all) {
+            defaults.set(data, forKey: Key.savedProgress)
+        }
+    }
+
+    func loadProgress(for puzzleID: String) -> SavedGameProgress? {
+        allSavedProgress()[puzzleID]
+    }
+
+    func clearProgress(for puzzleID: String) {
+        var all = allSavedProgress()
+        all.removeValue(forKey: puzzleID)
+        if let data = try? JSONEncoder().encode(all) {
+            defaults.set(data, forKey: Key.savedProgress)
+        }
+    }
+
+    private func allSavedProgress() -> [String: SavedGameProgress] {
+        guard let data = defaults.data(forKey: Key.savedProgress),
+              let all = try? JSONDecoder().decode([String: SavedGameProgress].self, from: data)
+        else { return [:] }
+        return all
     }
 
     // ── Streak tracking ──────────────────────────────────

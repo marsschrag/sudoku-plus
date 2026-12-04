@@ -6,8 +6,9 @@ import SwiftUI
 struct GameView: View {
     @StateObject var game: GameState
     @AppStorage("sp_showTimer")   var showTimer: Bool = true
-    @AppStorage("sp_maxMistakes") var maxMistakes: Int = 3
+    @AppStorage("sp_maxMistakes") var maxMistakes: Int = 5
     @Environment(\.dismiss) var dismiss
+    @State private var showExitAlert = false
 
     var body: some View {
         ZStack {
@@ -39,20 +40,24 @@ struct GameView: View {
 
             // ── Completion overlay ───────────────────────
             if game.isComplete {
-                CompletionOverlay(game: game) { dismiss() }
+                CompletionOverlay(game: game, onDismiss: { dismiss() }, onRestart: { game.restart() })
             }
 
             // ── Failure overlay ──────────────────────────
             if game.isFailed {
-                FailureOverlay { dismiss() }
+                FailureOverlay(maxMistakes: game.maxMistakes) { dismiss() }
             }
         }
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button {
-                    game.pauseTimer()
-                    dismiss()
+                    if game.isComplete || game.isFailed {
+                        dismiss()
+                    } else {
+                        game.pauseTimer()
+                        showExitAlert = true
+                    }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
@@ -66,6 +71,21 @@ struct GameView: View {
         }
         .onAppear  { game.resumeTimer() }
         .onDisappear { game.pauseTimer() }
+        .alert("Save Progress?", isPresented: $showExitAlert) {
+            Button("Save") {
+                game.saveProgress()
+                dismiss()
+            }
+            Button("Discard", role: .destructive) {
+                ProgressStore.shared.clearProgress(for: game.puzzle.id)
+                dismiss()
+            }
+            Button("Cancel", role: .cancel) {
+                game.resumeTimer()
+            }
+        } message: {
+            Text("Would you like to save your progress and continue later?")
+        }
     }
 }
 
@@ -184,10 +204,7 @@ struct CellView: View {
     }
     private var isConflict: Bool { game.hasConflict(row: row, col: col) }
 
-    private var bgColor: Color {
-        if isSelected    { return .spCellSelected }
-        if isConflict    { return .spCellError }
-        if isPeer        { return .spCellPeer }
+    private var baseBgColor: Color {
         switch state {
         case .given: return .spCellGiven
         default:     return .spCellEmpty
@@ -199,22 +216,25 @@ struct CellView: View {
             game.selectCell(row: row, col: col)
         } label: {
             ZStack {
-                Rectangle().fill(bgColor)
+                Rectangle().fill(baseBgColor)
+                if isSelected      { Rectangle().fill(Color.spCellSelected) }
+                else if isConflict { Rectangle().fill(Color.spCellError) }
+                else if isPeer     { Rectangle().fill(Color.spCellPeer) }
 
                 switch state {
                 case .given:
                     Text("\(game.puzzle.puzzle[row][col])")
-                        .font(.spDisplay(cellSize * 0.45))
+                        .font(.spBody(cellSize * 0.45))
                         .foregroundColor(.spDark)
 
                 case .filled(let n), .correct(let n):
                     Text("\(n)")
-                        .font(.spDisplayRegular(cellSize * 0.45))
+                        .font(.spBody(cellSize * 0.45))
                         .foregroundColor(.spDark.opacity(0.85))
 
                 case .incorrect(let n):
                     Text("\(n)")
-                        .font(.spDisplayRegular(cellSize * 0.45))
+                        .font(.spBody(cellSize * 0.45))
                         .foregroundColor(.spErrorText)
 
                 case .notes(let candidates):
@@ -267,7 +287,7 @@ struct NoteGrid: View {
                         let num = r * cols + c + 1
                         if num <= digitCount {
                             Text(candidates.contains(num) ? "\(num)" : "")
-                                .font(.system(size: cellSize * 0.2))
+                                .font(.spBody(cellSize * 0.2))
                                 .foregroundColor(.spDark.opacity(0.5))
                                 .frame(width: cellSize / CGFloat(cols),
                                        height: cellSize / CGFloat(rows))
@@ -458,7 +478,7 @@ struct NumberKey: View {
             game.input(digit: digit)
         } label: {
             Text("\(digit)")
-                .font(.spDisplay(24))
+                .font(.spBody(24))
                 .foregroundColor(isHighlighted ? .spCream : .spDark)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
@@ -476,6 +496,7 @@ struct NumberKey: View {
 struct CompletionOverlay: View {
     @ObservedObject var game: GameState
     let onDismiss: () -> Void
+    let onRestart: () -> Void
     @State private var appeared = false
 
     var body: some View {
@@ -548,6 +569,15 @@ struct CompletionOverlay: View {
                             .background(Color.spSand)
                             .clipShape(RoundedRectangle(cornerRadius: SP.cornerMd, style: .continuous))
                     }
+
+                    Button {
+                        onRestart()
+                    } label: {
+                        Text("Restart")
+                            .font(.spBody(14))
+                            .foregroundColor(.spDark.opacity(0.55))
+                            .underline()
+                    }
                 }
             }
             .padding(SP.xl)
@@ -569,6 +599,7 @@ struct CompletionOverlay: View {
 // ─────────────────────────────────────────────────────────
 
 struct FailureOverlay: View {
+    let maxMistakes: Int
     let onDismiss: () -> Void
     @State private var appeared = false
 
@@ -578,7 +609,7 @@ struct FailureOverlay: View {
 
             VStack(spacing: SP.xl) {
                 VStack(spacing: SP.sm) {
-                    Text("3 Mistakes")
+                    Text("\(maxMistakes) Mistakes")
                         .font(.spDisplay(28))
                         .foregroundColor(.spDark)
                     Text("Better luck next time.")

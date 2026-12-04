@@ -15,7 +15,6 @@
 // After adding packages, uncomment the import lines below.
 
 import Foundation
-import AuthenticationServices  // Sign in with Apple (built into iOS)
 import SwiftUI
 import Combine
 
@@ -34,7 +33,7 @@ struct SPUser: Equatable {
     let provider: AuthProvider
 
     enum AuthProvider: String {
-        case email, google, apple
+        case email
     }
 
     /// Initials for the avatar circle (e.g. "JD" from "Jane Doe")
@@ -172,73 +171,6 @@ final class AuthService: ObservableObject {
 
         try await Task.sleep(nanoseconds: 600_000_000)
         // On success Supabase sends a reset email — no return value needed
-    }
-
-    // ── Google Sign-In ───────────────────────────────────
-
-    func signInWithGoogle(presenting viewController: UIViewController) async throws {
-        isLoading = true
-        defer { isLoading = false }
-
-        // ── Full implementation ──────────────────────────
-        // 1. Add GoogleSignIn Swift package
-        // 2. Add your Google client ID to Info.plist:
-        //    Key: GIDClientID  Value: <your-client-id>.apps.googleusercontent.com
-        // 3. Add URL scheme: <your-client-id reversed>
-        // 4. In AppDelegate/Scene, call GIDSignIn.sharedInstance.handle(url)
-        //
-        // let config = GIDConfiguration(clientID: "YOUR_GOOGLE_CLIENT_ID")
-        // GIDSignIn.sharedInstance.configuration = config
-        // let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: viewController)
-        // let idToken = result.user.idToken!.tokenString
-        // let accessToken = result.user.accessToken.tokenString
-        //
-        // Supabase OAuth exchange:
-        // let session = try await makeClient().auth.signInWithIdToken(
-        //     credentials: .init(provider: .google, idToken: idToken, accessToken: accessToken)
-        // )
-        // currentUser = spUser(from: session.user)
-        // cacheUser(currentUser)
-
-        // Stub
-        try await Task.sleep(nanoseconds: 1_000_000_000)
-        let user = SPUser(id: UUID().uuidString, email: "google@example.com",
-                          displayName: "Google User", avatarURL: nil, provider: .google)
-        currentUser = user
-        cacheUser(user)
-    }
-
-    // ── Sign in with Apple ───────────────────────────────
-
-    /// Call this from the ASAuthorizationControllerDelegate.
-    func signInWithApple(credential: ASAuthorizationAppleIDCredential) async throws {
-        isLoading = true
-        defer { isLoading = false }
-
-        guard let identityToken = credential.identityToken,
-              let _ = String(data: identityToken, encoding: .utf8) else {
-            throw AuthError.unknown("Apple identity token missing.")
-        }
-
-        // ── Supabase implementation ──────────────────────
-        // let session = try await makeClient().auth.signInWithIdToken(
-        //     credentials: .init(provider: .apple, idToken: tokenString)
-        // )
-        // currentUser = spUser(from: session.user)
-        // cacheUser(currentUser)
-
-        // Stub
-        let name = [credential.fullName?.givenName, credential.fullName?.familyName]
-            .compactMap { $0 }.joined(separator: " ")
-        let user = SPUser(
-            id: credential.user,
-            email: credential.email,
-            displayName: name.isEmpty ? nil : name,
-            avatarURL: nil,
-            provider: .apple
-        )
-        currentUser = user
-        cacheUser(user)
     }
 
     // ── Sign out ─────────────────────────────────────────

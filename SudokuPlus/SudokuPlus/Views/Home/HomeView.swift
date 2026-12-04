@@ -104,6 +104,7 @@ struct HomeView: View {
                     }
                 }
             }
+            .background(Color(hex: "#9AA99D").ignoresSafeArea())
             .navigationDestination(for: Puzzle.self) { puzzle in
                 GameView(game: GameState(puzzle: puzzle))
             }

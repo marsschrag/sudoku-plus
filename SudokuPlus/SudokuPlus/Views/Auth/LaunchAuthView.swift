@@ -5,7 +5,6 @@
 // or skip and continue as a guest.
 
 import SwiftUI
-import AuthenticationServices
 
 struct LaunchAuthView: View {
     @EnvironmentObject var authService: AuthService
@@ -45,6 +44,7 @@ struct LaunchAuthView: View {
 private struct LandingPanel: View {
     @Binding var mode: LaunchAuthView.Mode
     @EnvironmentObject var authService: AuthService
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 0) {
@@ -68,39 +68,6 @@ private struct LandingPanel: View {
 
             // Auth buttons
             VStack(spacing: SP.sm) {
-                // Sign in with Apple
-                SignInWithAppleButton(.signIn) { request in
-                    request.requestedScopes = [.fullName, .email]
-                } onCompletion: { result in
-                    Task {
-                        switch result {
-                        case .success(let auth):
-                            guard let cred = auth.credential as? ASAuthorizationAppleIDCredential
-                            else { return }
-                            try? await authService.signInWithApple(credential: cred)
-                        case .failure:
-                            break
-                        }
-                    }
-                }
-                .signInWithAppleButtonStyle(.black)
-                .frame(height: 50)
-                .clipShape(RoundedRectangle(cornerRadius: SP.cornerMd, style: .continuous))
-
-                // Sign in with Google
-                AuthProviderButton(
-                    icon: "g.circle.fill",
-                    label: "Continue with Google",
-                    background: Color.spCream,
-                    foreground: Color.spDark
-                ) {
-                    // Google Sign-In needs a UIViewController reference.
-                    // Wire this up in your app once GoogleSignIn package is added:
-                    // guard let vc = UIApplication.shared.keyWindow?.rootViewController
-                    // else { return }
-                    // try? await authService.signInWithGoogle(presenting: vc)
-                }
-
                 // Email options
                 AuthProviderButton(
                     icon: "envelope",
@@ -121,8 +88,8 @@ private struct LandingPanel: View {
 
                 // Skip / guest
                 Button {
-                    // Dismiss LaunchAuthView — handled in SudokuPlusApp
                     NotificationCenter.default.post(name: .skipAuth, object: nil)
+                    dismiss()
                 } label: {
                     Text("Continue as Guest")
                         .font(.spBody(14))
@@ -380,9 +347,9 @@ struct AuthTextField: View {
     var body: some View {
         Group {
             if isSecure {
-                SecureField(placeholder, text: $text)
+                SecureField("", text: $text, prompt: Text(placeholder).foregroundColor(.spDark.opacity(0.5)))
             } else {
-                TextField(placeholder, text: $text)
+                TextField("", text: $text, prompt: Text(placeholder).foregroundColor(.spDark.opacity(0.5)))
                     .keyboardType(keyboard)
             }
         }
